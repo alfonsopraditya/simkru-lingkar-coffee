@@ -1,0 +1,10 @@
+# Konfigurasi koneksi database lokal tiap laptop (jangan di-push agar tidak bentrok)
+config/database.php
+
+# File sistem OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.code-workspace
+*.log
