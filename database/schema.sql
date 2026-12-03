@@ -1,6 +1,7 @@
 -- ============================================================================
 -- SIM-KRU Lingkar Coffee an Idea, Sirojudin, Semarang
 -- Skema Database & Seed Data Awal (MySQL 8.x / MariaDB - Laragon)
+-- Kuota Shift: Morning (2 orang), Middle (1 orang), Evening (2 orang)
 -- Password default seluruh akun demo: 123456
 -- ============================================================================
 
@@ -35,7 +36,7 @@ CREATE TABLE users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 2. Tabel shifts (Master Jam Operasional Shift Lingkar Coffee)
+-- 2. Tabel shifts (Master Jam & Kuota Kru per Shift Lingkar Coffee)
 -- ----------------------------------------------------------------------------
 CREATE TABLE shifts (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -43,18 +44,20 @@ CREATE TABLE shifts (
     kode_shift VARCHAR(20) NOT NULL UNIQUE,
     jam_mulai TIME NOT NULL,
     jam_selesai TIME NOT NULL,
+    kuota_kru TINYINT NOT NULL DEFAULT 1,
     boleh_kosong_kitchen TINYINT(1) NOT NULL DEFAULT 0,
     urutan INT NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 3. Tabel schedules (Jadwal Harian Kru: Menyimpan Kru Awal & Kru Aktual)
+-- 3. Tabel schedules (Jadwal Harian Kru per Slot Shift)
 -- ----------------------------------------------------------------------------
 CREATE TABLE schedules (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tanggal DATE NOT NULL,
     divisi ENUM('bar', 'kitchen') NOT NULL,
     shift_id INT NOT NULL,
+    slot_ke TINYINT NOT NULL DEFAULT 1,
     original_user_id INT NOT NULL,
     current_user_id INT NULL DEFAULT NULL,
     status_jadwal ENUM('normal', 'swapped', 'open_backup', 'backup_filled', 'leave_unfilled') NOT NULL DEFAULT 'normal',
@@ -62,7 +65,7 @@ CREATE TABLE schedules (
     created_by INT NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_schedules_tanggal_divisi (tanggal, divisi, shift_id),
+    UNIQUE KEY uq_jadwal_slot (tanggal, divisi, shift_id, slot_ke),
     INDEX idx_schedules_current_user (current_user_id, tanggal),
     CONSTRAINT fk_schedules_shift FOREIGN KEY (shift_id) REFERENCES shifts(id) ON DELETE RESTRICT,
     CONSTRAINT fk_schedules_orig_user FOREIGN KEY (original_user_id) REFERENCES users(id) ON DELETE RESTRICT,
@@ -124,25 +127,38 @@ CREATE TABLE schedule_logs (
 
 -- ============================================================================
 -- SEED DATA AWAL (Semua akun menggunakan password: 123456)
+-- 1 Manager + 7 Kru Bar + 6 Kru Kitchen (agar 2 Morning, 1 Middle, 2 Evening
+-- terpenuhi setiap hari dan tetap ada kru OFF untuk fitur Rekomendasi Backup)
 -- ============================================================================
 
 INSERT INTO users (id, nama_lengkap, username, password, role, divisi, status_kerja, no_kontak, is_active) VALUES
-(1, 'Raka Pratama (Store Manager)', 'manager', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'manager', 'bar', 'fulltime', '081234500001 / @rakalingkar', 1),
-(2, 'Alfonso Praditya', 'alfonso', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew', 'bar', 'parttime', '081234500002 / @alfonsoprad', 1),
-(3, 'Ignatius Yogyawan', 'yogyawan', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew', 'bar', 'parttime', '081234500003 / @iyogyawan', 1),
-(4, 'Dimas Saputra', 'dimas', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew', 'bar', 'fulltime', '081234500004 / @dimasbar', 1),
-(5, 'Nadia Putri', 'nadia', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew', 'bar', 'parttime', '081234500005 / @nadiaptr', 1),
-(6, 'Bagas Kurniawan', 'bagas', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew', 'kitchen', 'fulltime', '081234500006 / @bagaskitchen', 1),
-(7, 'Sinta Maharani', 'sinta', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew', 'kitchen', 'fulltime', '081234500007 / @sintamhr', 1),
-(8, 'Reza Mahendra', 'reza', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew', 'kitchen', 'parttime', '081234500008 / @rezamhd', 1);
+(1,  'Raka Pratama (Store Manager)', 'manager',  '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'manager', 'bar',     'fulltime', '081234500001 / @rakalingkar', 1),
+-- Divisi BAR (ID 2 s.d. 8 = 7 Kru)
+(2,  'Alfonso Praditya',             'alfonso',  '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'bar',     'parttime', '081234500002 / @alfonsoprad', 1),
+(3,  'Ignatius Yogyawan',            'yogyawan', '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'bar',     'parttime', '081234500003 / @iyogyawan', 1),
+(4,  'Dimas Saputra',                'dimas',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'bar',     'fulltime', '081234500004 / @dimasbar', 1),
+(5,  'Nadia Putri',                  'nadia',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'bar',     'parttime', '081234500005 / @nadiaptr', 1),
+(6,  'Rizky Ramadhan',               'rizky',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'bar',     'fulltime', '081234500006 / @rizkybar', 1),
+(7,  'Clara Wijaya',                 'clara',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'bar',     'parttime', '081234500007 / @clarawjy', 1),
+(8,  'Fajar Nugroho',                'fajar',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'bar',     'fulltime', '081234500008 / @fajarnug', 1),
+-- Divisi KITCHEN (ID 9 s.d. 14 = 6 Kru)
+(9,  'Bagas Kurniawan',              'bagas',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'kitchen', 'fulltime', '081234500009 / @bagaskitchen', 1),
+(10, 'Sinta Maharani',               'sinta',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'kitchen', 'fulltime', '081234500010 / @sintamhr', 1),
+(11, 'Reza Mahendra',                'reza',     '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'kitchen', 'parttime', '081234500011 / @rezamhd', 1),
+(12, 'Putri Lestari',                'putri',    '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'kitchen', 'fulltime', '081234500012 / @putrikit', 1),
+(13, 'Hendra Setiawan',              'hendra',   '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'kitchen', 'parttime', '081234500013 / @hendrastw', 1),
+(14, 'Dewi Anggraini',               'dewi',     '$2y$10$iMHcxrM9y0IbObuLZX7vHeho2L5K6tk41/n7.oEKa9A2PeHUTL7xi', 'crew',    'kitchen', 'parttime', '081234500014 / @dewiang', 1);
 
-INSERT INTO shifts (id, nama_shift, kode_shift, jam_mulai, jam_selesai, boleh_kosong_kitchen, urutan) VALUES
-(1, 'Morning', 'morning', '07:00:00', '16:00:00', 0, 1),
-(2, 'Middle',  'middle',  '12:00:00', '21:00:00', 1, 2),
-(3, 'Evening', 'evening', '15:00:00', '00:00:00', 0, 3);
+-- Kuota Kru: Morning = 2 orang, Middle = 1 orang, Evening = 2 orang
+INSERT INTO shifts (id, nama_shift, kode_shift, jam_mulai, jam_selesai, kuota_kru, boleh_kosong_kitchen, urutan) VALUES
+(1, 'Morning', 'morning', '07:00:00', '16:00:00', 2, 0, 1),
+(2, 'Middle',  'middle',  '12:00:00', '21:00:00', 1, 1, 2),
+(3, 'Evening', 'evening', '15:00:00', '00:00:00', 2, 0, 3);
 
 -- ----------------------------------------------------------------------------
 -- Jadwal Dinamis Minggu Berjalan (Senin s.d. Minggu minggu ini)
+-- Bar: Morning (2), Middle (1), Evening (2) = 5 slot/hari
+-- Kitchen: Morning (2), Middle kondisional Jumat-Sabtu (1), Evening (2)
 -- ----------------------------------------------------------------------------
 SET @senin  = DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY);
 SET @selasa = DATE_ADD(@senin, INTERVAL 1 DAY);
@@ -152,88 +168,116 @@ SET @jumat  = DATE_ADD(@senin, INTERVAL 4 DAY);
 SET @sabtu  = DATE_ADD(@senin, INTERVAL 5 DAY);
 SET @minggu = DATE_ADD(@senin, INTERVAL 6 DAY);
 
--- Senin (Bar: Morning, Middle, Evening | Kitchen: Morning & Evening tanpa Middle)
-INSERT INTO schedules (id, tanggal, divisi, shift_id, original_user_id, current_user_id, status_jadwal, catatan, created_by) VALUES
-(1,  @senin, 'bar',     1, 4, 4, 'normal', NULL, 1),
-(2,  @senin, 'bar',     2, 2, 3, 'swapped', 'Tukar shift resmi Alfonso <-> Yogyawan', 1),
-(3,  @senin, 'bar',     3, 5, 5, 'normal', NULL, 1),
-(4,  @senin, 'kitchen', 1, 6, 6, 'normal', NULL, 1),
-(5,  @senin, 'kitchen', 3, 7, 7, 'normal', NULL, 1),
+INSERT INTO schedules (id, tanggal, divisi, shift_id, slot_ke, original_user_id, current_user_id, status_jadwal, catatan, created_by) VALUES
+-- SENIN
+(1,  @senin, 'bar',     1, 1, 4, 4, 'normal',  NULL, 1),
+(2,  @senin, 'bar',     1, 2, 6, 6, 'normal',  NULL, 1),
+(3,  @senin, 'bar',     2, 1, 2, 3, 'swapped', 'Tukar shift resmi Alfonso <-> Yogyawan', 1),
+(4,  @senin, 'bar',     3, 1, 5, 5, 'normal',  NULL, 1),
+(5,  @senin, 'bar',     3, 2, 7, 7, 'normal',  NULL, 1),
+(6,  @senin, 'kitchen', 1, 1, 9, 9, 'normal',  NULL, 1),
+(7,  @senin, 'kitchen', 1, 2, 10, 10, 'normal', NULL, 1),
+(8,  @senin, 'kitchen', 3, 1, 11, 11, 'normal', NULL, 1),
+(9,  @senin, 'kitchen', 3, 2, 12, 12, 'normal', NULL, 1),
 
--- Selasa (Contoh Izin Mendadak < 3 Jam yang sudah diisi Backup oleh Nadia)
-(6,  @selasa, 'bar',     1, 3, 2, 'swapped', 'Tukar shift resmi Yogyawan <-> Alfonso', 1),
-(7,  @selasa, 'bar',     2, 4, 5, 'backup_filled', 'Dimas izin mendadak H-2 jam, dibackup Nadia', 1),
-(8,  @selasa, 'bar',     3, 2, 2, 'normal', NULL, 1),
-(9,  @selasa, 'kitchen', 1, 7, 7, 'normal', NULL, 1),
-(10, @selasa, 'kitchen', 3, 8, 8, 'normal', NULL, 1),
+-- SELASA (Tukar shift + contoh Izin Mendadak < 3 jam yang sudah diisi Backup)
+(10, @selasa, 'bar',     1, 1, 3, 2, 'swapped',       'Tukar shift resmi Yogyawan <-> Alfonso', 1),
+(11, @selasa, 'bar',     1, 2, 8, 8, 'normal',        NULL, 1),
+(12, @selasa, 'bar',     2, 1, 4, 5, 'backup_filled', 'Dimas izin mendadak H-2 jam, dibackup Nadia', 1),
+(13, @selasa, 'bar',     3, 1, 6, 6, 'normal',        NULL, 1),
+(14, @selasa, 'bar',     3, 2, 7, 7, 'normal',        NULL, 1),
+(15, @selasa, 'kitchen', 1, 1, 10, 10, 'normal',      NULL, 1),
+(16, @selasa, 'kitchen', 1, 2, 13, 13, 'normal',      NULL, 1),
+(17, @selasa, 'kitchen', 3, 1, 9,  9,  'normal',      NULL, 1),
+(18, @selasa, 'kitchen', 3, 2, 14, 14, 'normal',      NULL, 1),
 
--- Rabu (Contoh Slot Open Backup Aktif akibat Izin Mendadak < 3 jam)
-(11, @rabu, 'bar',     1, 4, 4, 'normal', NULL, 1),
-(12, @rabu, 'bar',     2, 5, NULL, 'open_backup', 'URGENT: Nadia izin mendadak H-105 menit, butuh pengganti Bar!', 1),
-(13, @rabu, 'bar',     3, 3, 3, 'normal', NULL, 1),
-(14, @rabu, 'kitchen', 1, 6, 6, 'normal', NULL, 1),
-(15, @rabu, 'kitchen', 3, 8, 8, 'normal', NULL, 1),
+-- RABU
+(19, @rabu, 'bar',     1, 1, 2, 2, 'normal', NULL, 1),
+(20, @rabu, 'bar',     1, 2, 4, 4, 'normal', NULL, 1),
+(21, @rabu, 'bar',     2, 1, 6, 6, 'normal', NULL, 1),
+(22, @rabu, 'bar',     3, 1, 3, 3, 'normal', NULL, 1),
+(23, @rabu, 'bar',     3, 2, 8, 8, 'normal', NULL, 1),
+(24, @rabu, 'kitchen', 1, 1, 9, 9, 'normal', NULL, 1),
+(25, @rabu, 'kitchen', 1, 2, 11, 11, 'normal', NULL, 1),
+(26, @rabu, 'kitchen', 3, 1, 12, 12, 'normal', NULL, 1),
+(27, @rabu, 'kitchen', 3, 2, 13, 13, 'normal', NULL, 1),
 
--- Kamis (Normal, Kitchen tanpa Middle)
-(16, @kamis, 'bar',     1, 2, 2, 'normal', NULL, 1),
-(17, @kamis, 'bar',     2, 4, 4, 'normal', NULL, 1),
-(18, @kamis, 'bar',     3, 5, 5, 'normal', NULL, 1),
-(19, @kamis, 'kitchen', 1, 7, 7, 'normal', NULL, 1),
-(20, @kamis, 'kitchen', 3, 6, 6, 'normal', NULL, 1),
+-- KAMIS
+(28, @kamis, 'bar',     1, 1, 5, 5, 'normal', NULL, 1),
+(29, @kamis, 'bar',     1, 2, 7, 7, 'normal', NULL, 1),
+(30, @kamis, 'bar',     2, 1, 8, 8, 'normal', NULL, 1),
+(31, @kamis, 'bar',     3, 1, 2, 2, 'normal', NULL, 1),
+(32, @kamis, 'bar',     3, 2, 4, 4, 'normal', NULL, 1),
+(33, @kamis, 'kitchen', 1, 1, 10, 10, 'normal', NULL, 1),
+(34, @kamis, 'kitchen', 1, 2, 14, 14, 'normal', NULL, 1),
+(35, @kamis, 'kitchen', 3, 1, 9,  9,  'normal', NULL, 1),
+(36, @kamis, 'kitchen', 3, 2, 11, 11, 'normal', NULL, 1),
 
--- Jumat (Weekend ramai: Kitchen mengaktifkan shift Middle)
-(21, @jumat, 'bar',     1, 4, 4, 'normal', NULL, 1),
-(22, @jumat, 'bar',     2, 3, 3, 'normal', NULL, 1),
-(23, @jumat, 'bar',     3, 2, 2, 'normal', NULL, 1),
-(24, @jumat, 'kitchen', 1, 6, 6, 'normal', NULL, 1),
-(25, @jumat, 'kitchen', 2, 8, 8, 'normal', 'Jumat ramai: Kitchen pakai Middle', 1),
-(26, @jumat, 'kitchen', 3, 7, 7, 'normal', NULL, 1),
+-- JUMAT (Weekend ramai: Kitchen pakai 1 orang Middle + contoh Open Backup aktif di Jumat Evening)
+(37, @jumat, 'bar',     1, 1, 4, 4, 'normal',      NULL, 1),
+(38, @jumat, 'bar',     1, 2, 6, 6, 'normal',      NULL, 1),
+(39, @jumat, 'bar',     2, 1, 3, 3, 'normal',      NULL, 1),
+(40, @jumat, 'bar',     3, 1, 2, 2, 'normal',      NULL, 1),
+(41, @jumat, 'bar',     3, 2, 5, NULL, 'open_backup', 'URGENT: Nadia izin mendadak H-105 menit, butuh 1 pengganti Bar Evening!', 1),
+(42, @jumat, 'kitchen', 1, 1, 9, 9, 'normal',      NULL, 1),
+(43, @jumat, 'kitchen', 1, 2, 12, 12, 'normal',    NULL, 1),
+(44, @jumat, 'kitchen', 2, 1, 13, 13, 'normal',    'Jumat ramai: Kitchen aktifkan 1 kru Middle', 1),
+(45, @jumat, 'kitchen', 3, 1, 10, 10, 'normal',    NULL, 1),
+(46, @jumat, 'kitchen', 3, 2, 14, 14, 'normal',    NULL, 1),
 
--- Sabtu (Weekend ramai: Bar & Kitchen full 3 shift)
-(27, @sabtu, 'bar',     1, 5, 5, 'normal', NULL, 1),
-(28, @sabtu, 'bar',     2, 2, 2, 'normal', NULL, 1),
-(29, @sabtu, 'bar',     3, 3, 3, 'normal', NULL, 1),
-(30, @sabtu, 'kitchen', 1, 7, 7, 'normal', NULL, 1),
-(31, @sabtu, 'kitchen', 2, 6, 6, 'normal', 'Sabtu ramai: Kitchen pakai Middle', 1),
-(32, @sabtu, 'kitchen', 3, 8, 8, 'normal', NULL, 1),
+-- SABTU (Weekend ramai: Bar & Kitchen full 2-1-2)
+(47, @sabtu, 'bar',     1, 1, 5, 5, 'normal',   NULL, 1),
+(48, @sabtu, 'bar',     1, 2, 8, 8, 'normal',   NULL, 1),
+(49, @sabtu, 'bar',     2, 1, 7, 7, 'normal',   NULL, 1),
+(50, @sabtu, 'bar',     3, 1, 3, 3, 'normal',   NULL, 1),
+(51, @sabtu, 'bar',     3, 2, 6, 6, 'normal',   NULL, 1),
+(52, @sabtu, 'kitchen', 1, 1, 10, 10, 'normal', NULL, 1),
+(53, @sabtu, 'kitchen', 1, 2, 11, 11, 'normal', NULL, 1),
+(54, @sabtu, 'kitchen', 2, 1, 14, 14, 'normal', 'Sabtu ramai: Kitchen aktifkan 1 kru Middle', 1),
+(55, @sabtu, 'kitchen', 3, 1, 9,  9,  'normal', NULL, 1),
+(56, @sabtu, 'kitchen', 3, 2, 12, 12, 'normal', NULL, 1),
 
--- Minggu
-(33, @minggu, 'bar',     1, 3, 3, 'normal', NULL, 1),
-(34, @minggu, 'bar',     2, 5, 5, 'normal', NULL, 1),
-(35, @minggu, 'bar',     3, 4, 4, 'normal', NULL, 1),
-(36, @minggu, 'kitchen', 1, 8, 8, 'normal', NULL, 1),
-(37, @minggu, 'kitchen', 3, 6, 6, 'normal', NULL, 1);
+-- MINGGU
+(57, @minggu, 'bar',     1, 1, 2, 2, 'normal',   NULL, 1),
+(58, @minggu, 'bar',     1, 2, 3, 3, 'normal',   NULL, 1),
+(59, @minggu, 'bar',     2, 1, 4, 4, 'normal',   NULL, 1),
+(60, @minggu, 'bar',     3, 1, 7, 7, 'normal',   NULL, 1),
+(61, @minggu, 'bar',     3, 2, 8, 8, 'normal',   NULL, 1),
+(62, @minggu, 'kitchen', 1, 1, 11, 11, 'normal', NULL, 1),
+(63, @minggu, 'kitchen', 1, 2, 13, 13, 'normal', NULL, 1),
+(64, @minggu, 'kitchen', 3, 1, 10, 10, 'normal', NULL, 1),
+(65, @minggu, 'kitchen', 3, 2, 12, 12, 'normal', NULL, 1);
 
 -- Contoh Histori Pengajuan Tukar Shift & Izin Mendadak (< 3 jam = < 180 menit)
 INSERT INTO shift_requests
 (id, tipe_pengajuan, schedule_id, requester_id, target_user_id, target_schedule_id, alasan, waktu_pengajuan, waktu_mulai_shift, selisih_menit, is_mendadak, status_pengajuan, approved_by, approved_at, catatan_manager)
 VALUES
-(1, 'tukar', 2, 2, 3, 6, 'Ada jadwal bimbingan dosen siang hari Senin, tukar dengan shift Selasa pagi Yogyawan.',
+(1, 'tukar', 3, 2, 3, 10, 'Ada jadwal bimbingan dosen siang hari Senin, tukar dengan shift Selasa Morning Yogyawan.',
     CONCAT(DATE_SUB(@senin, INTERVAL 1 DAY), ' 19:30:00'),
     CONCAT(@senin, ' 12:00:00'),
     990, 0, 'approved', 1, CONCAT(DATE_SUB(@senin, INTERVAL 1 DAY), ' 20:15:00'), 'Disetujui, sama-sama divisi Bar.'),
 
-(2, 'izin', 7, 4, 5, NULL, 'Ban motor bocor & demam mendadak pagi menjelang berangkat.',
+(2, 'izin', 12, 4, 5, NULL, 'Ban motor bocor & demam mendadak pagi menjelang berangkat.',
     CONCAT(@selasa, ' 09:50:00'),
     CONCAT(@selasa, ' 12:00:00'),
     130, 1, 'approved', 1, CONCAT(@selasa, ' 10:20:00'), 'Tercatat izin mendadak (H-2 jam 10 menit). Nadia ambil backup.'),
 
-(3, 'izin', 12, 5, NULL, NULL, 'Mendadak harus mengantar keluarga ke IGD sebelum shift siang.',
-    CONCAT(@rabu, ' 10:15:00'),
-    CONCAT(@rabu, ' 12:00:00'),
+(3, 'izin', 41, 5, NULL, NULL, 'Mendadak harus mengantar keluarga ke IGD sebelum shift Evening dimulai.',
+    CONCAT(@jumat, ' 13:15:00'),
+    CONCAT(@jumat, ' 15:00:00'),
     105, 1, 'open_backup', NULL, NULL, NULL),
 
-(4, 'tukar', 23, 2, 5, 27, 'Mohon tukar shift Jumat Evening dengan Sabtu Morning Nadia karena ada kegiatan kampus.',
-    CONCAT(@rabu, ' 14:00:00'),
+(4, 'tukar', 40, 2, 8, 48, 'Mohon tukar shift Jumat Evening dengan Sabtu Morning Fajar karena ada kegiatan kampus.',
+    CONCAT(@kamis, ' 14:00:00'),
     CONCAT(@jumat, ' 15:00:00'),
-    2940, 0, 'pending', NULL, NULL, NULL);
+    1500, 0, 'pending', NULL, NULL, NULL);
 
 -- Contoh Log Audit Perubahan Jadwal untuk Rekonsiliasi Bot Telegram Manager
 INSERT INTO schedule_logs
 (schedule_id, request_id, tanggal_shift, divisi, shift_id, jenis_perubahan, user_awal_id, user_aktual_id, keterangan, created_by)
 VALUES
-(2, 1, @senin,  'bar', 2, 'tukar_shift',   2, 3,    'Tukar shift resmi: Alfonso Praditya digantikan Ignatius Yogyawan (Swap dengan Selasa Morning).', 1),
-(6, 1, @selasa, 'bar', 1, 'tukar_shift',   3, 2,    'Tukar shift resmi: Ignatius Yogyawan digantikan Alfonso Praditya (Swap dengan Senin Middle).', 1),
-(7, 2, @selasa, 'bar', 2, 'izin_mendadak', 4, NULL, 'Izin Mendadak (< 3 jam): Dimas Saputra mengajukan izin 2 jam 10 menit sebelum shift Middle.', 4),
-(7, 2, @selasa, 'bar', 2, 'backup_terisi', 4, 5,    'Backup Terisi: Nadia Putri ditetapkan menggantikan Dimas Saputra pada shift Middle Bar.', 1),
-(12, 3, @rabu,  'bar', 2, 'izin_mendadak', 5, NULL, 'Izin Mendadak (< 3 jam): Nadia Putri mengajukan izin 1 jam 45 menit sebelum shift Middle (Menunggu Backup).', 5);
+(3,  1, @senin,  'bar', 2, 'tukar_shift',   2, 3,    'Tukar shift resmi: Alfonso Praditya digantikan Ignatius Yogyawan (Swap dengan Selasa Morning).', 1),
+(10, 1, @selasa, 'bar', 1, 'tukar_shift',   3, 2,    'Tukar shift resmi: Ignatius Yogyawan digantikan Alfonso Praditya (Swap dengan Senin Middle).', 1),
+(12, 2, @selasa, 'bar', 2, 'izin_mendadak', 4, NULL, 'Izin Mendadak (< 3 jam): Dimas Saputra mengajukan izin 2 jam 10 menit sebelum shift Middle.', 4),
+(12, 2, @selasa, 'bar', 2, 'backup_terisi', 4, 5,    'Backup Terisi: Nadia Putri ditetapkan menggantikan Dimas Saputra pada shift Middle Bar.', 1),
+(41, 3, @jumat,  'bar', 3, 'izin_mendadak', 5, NULL, 'Izin Mendadak (< 3 jam): Nadia Putri mengajukan izin 1 jam 45 menit sebelum shift Evening (Menunggu Backup).', 5);

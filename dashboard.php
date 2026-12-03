@@ -50,7 +50,7 @@ if (is_manager()) {
 
 // Ambil jadwal hari ini untuk Bar & Kitchen
 $stmtToday = $pdo->prepare("
-    SELECT s.*, sh.nama_shift, sh.jam_mulai, sh.jam_selesai, sh.urutan,
+    SELECT s.*, sh.nama_shift, sh.jam_mulai, sh.jam_selesai, sh.kuota_kru, sh.urutan,
            u_curr.nama_lengkap AS nama_aktual, u_curr.status_kerja,
            u_orig.nama_lengkap AS nama_awal
     FROM schedules s
@@ -58,7 +58,7 @@ $stmtToday = $pdo->prepare("
     JOIN users u_orig ON u_orig.id = s.original_user_id
     LEFT JOIN users u_curr ON u_curr.id = s.current_user_id
     WHERE s.tanggal = :today
-    ORDER BY s.divisi ASC, sh.urutan ASC
+    ORDER BY s.divisi ASC, sh.urutan ASC, s.slot_ke ASC
 ");
 $stmtToday->execute([':today' => $today]);
 $todayRows = $stmtToday->fetchAll();
@@ -227,7 +227,7 @@ require_once __DIR__ . '/includes/header.php';
                             <div class="shift-slot <?= $isMine ? 'my-shift' : '' ?> <?= $isUrgent ? 'urgent-slot' : '' ?> d-flex align-items-center justify-content-between gap-2">
                                 <div>
                                     <div class="fw-semibold">
-                                        <?= e($slot['nama_shift']) ?>
+                                        <?= e($slot['nama_shift']) ?> <?= (int) $slot['kuota_kru'] > 1 ? '<span class="badge bg-light text-secondary border">Kru #' . (int) $slot['slot_ke'] . '</span>' : '' ?>
                                         <span class="text-muted fw-normal">(<?= e(format_jam($slot['jam_mulai'])) ?> – <?= e(format_jam($slot['jam_selesai'])) ?>)</span>
                                     </div>
                                     <div class="mt-1">
