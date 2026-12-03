@@ -78,6 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($mine && $peer && $mine['divisi'] !== $peer['divisi']) {
         $errors[] = 'Pertukaran shift hanya diizinkan antarkru pada divisi yang sama.';
     }
+    if ($mine && $peer && $mine['tanggal'] === $peer['tanggal'] && (int) $mine['shift_id'] === (int) $peer['shift_id']) {
+        $errors[] = 'Tidak dapat menukar jadwal dengan rekan pada tanggal dan shift yang sama.';
+    }
 
     // Pastikan jika beda tanggal, tidak menimbulkan jadwal ganda di tanggal tujuan
     if (empty($errors) && $mine['tanggal'] !== $peer['tanggal']) {
