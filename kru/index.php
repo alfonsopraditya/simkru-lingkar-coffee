@@ -3,22 +3,24 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/helpers.php';
 require_manager();
 
-// Proses update jam shift jika Manager menyimpan perubahan master shift
+// Proses update jam & kuota shift jika Manager menyimpan perubahan master shift
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_shift') {
     $shiftId    = (int) ($_POST['shift_id'] ?? 0);
     $jamMulai   = $_POST['jam_mulai'] ?? '';
     $jamSelesai = $_POST['jam_selesai'] ?? '';
+    $kuotaKru   = max(1, min(5, (int) ($_POST['kuota_kru'] ?? 1)));
     $opsiKit    = isset($_POST['boleh_kosong_kitchen']) ? 1 : 0;
 
     if ($shiftId > 0 && $jamMulai !== '' && $jamSelesai !== '') {
-        $stmtUpd = $pdo->prepare("UPDATE shifts SET jam_mulai = :jm, jam_selesai = :js, boleh_kosong_kitchen = :bk WHERE id = :id");
+        $stmtUpd = $pdo->prepare("UPDATE shifts SET jam_mulai = :jm, jam_selesai = :js, kuota_kru = :kk, boleh_kosong_kitchen = :bk WHERE id = :id");
         $stmtUpd->execute([
             ':jm' => $jamMulai,
             ':js' => $jamSelesai,
+            ':kk' => $kuotaKru,
             ':bk' => $opsiKit,
             ':id' => $shiftId,
         ]);
-        set_flash('success', 'Konfigurasi jam shift berhasil diperbarui.');
+        set_flash('success', 'Konfigurasi jam dan kuota kru shift berhasil diperbarui.');
     }
     redirect('kru/index.php');
 }
@@ -153,16 +155,20 @@ require_once __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="shift_id" value="<?= (int) $sh['id'] ?>">
                     <div class="d-flex align-items-center justify-content-between mb-2">
                         <span class="fw-bold"><?= e($sh['nama_shift']) ?></span>
-                        <span class="badge bg-secondary-subtle text-secondary text-uppercase"><?= e($sh['kode_shift']) ?></span>
+                        <span class="badge bg-warning-subtle text-dark border border-warning"><?= (int) $sh['kuota_kru'] ?> Kru / Shift</span>
                     </div>
                     <div class="row g-2 mb-2">
-                        <div class="col-6">
+                        <div class="col-4">
                             <label class="form-label small mb-1">Jam Mulai</label>
                             <input type="time" name="jam_mulai" class="form-control form-control-sm" value="<?= e(substr($sh['jam_mulai'], 0, 5)) ?>" required>
                         </div>
-                        <div class="col-6">
+                        <div class="col-4">
                             <label class="form-label small mb-1">Jam Selesai</label>
                             <input type="time" name="jam_selesai" class="form-control form-control-sm" value="<?= e(substr($sh['jam_selesai'], 0, 5)) ?>" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small mb-1">Kuota Kru</label>
+                            <input type="number" name="kuota_kru" min="1" max="5" class="form-control form-control-sm" value="<?= (int) $sh['kuota_kru'] ?>" required>
                         </div>
                     </div>
                     <div class="form-check small mb-2">

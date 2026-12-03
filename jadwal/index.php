@@ -15,7 +15,7 @@ $divFilter   = $_GET['divisi'] ?? 'all';
 $shifts = $pdo->query("SELECT * FROM shifts ORDER BY urutan ASC")->fetchAll();
 
 $sql = "
-    SELECT s.*, sh.nama_shift, sh.jam_mulai, sh.jam_selesai, sh.urutan,
+    SELECT s.*, sh.nama_shift, sh.jam_mulai, sh.jam_selesai, sh.kuota_kru, sh.urutan,
            u_orig.nama_lengkap AS nama_awal,
            u_curr.nama_lengkap AS nama_aktual, u_curr.status_kerja
     FROM schedules s
@@ -23,7 +23,7 @@ $sql = "
     JOIN users u_orig ON u_orig.id = s.original_user_id
     LEFT JOIN users u_curr ON u_curr.id = s.current_user_id
     WHERE s.tanggal BETWEEN :m AND :s
-    ORDER BY s.tanggal ASC, s.divisi ASC, sh.urutan ASC
+    ORDER BY s.tanggal ASC, s.divisi ASC, sh.urutan ASC, s.slot_ke ASC
 ";
 $stmt = $pdo->prepare($sql);
 $stmt->execute([':m' => $monday, ':s' => $sunday]);
@@ -55,7 +55,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <i class="bi bi-calendar-range me-1 text-warning-emphasis"></i>
                 Periode: <?= e(tanggal_indo($monday)) ?> &ndash; <?= e(tanggal_indo($sunday)) ?>
             </h6>
-            <small class="text-muted">Morning (07.00–16.00) &bull; Middle (12.00–21.00, Kondisional Kitchen) &bull; Evening (15.00–00.00)</small>
+            <small class="text-muted">Morning: 2 Kru (07.00–16.00) &bull; Middle: 1 Kru (12.00–21.00, Kondisional Kitchen) &bull; Evening: 2 Kru (15.00–00.00)</small>
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
