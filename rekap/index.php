@@ -128,6 +128,18 @@ $stmtLogs = $pdo->prepare("
 $stmtLogs->execute($logParams);
 $auditLogs = $stmtLogs->fetchAll();
 
+// Hitung ringkasan agregat periode untuk kartu statistik laporan
+$sumShiftAktual  = 0;
+$sumTukarShift   = 0;
+$sumBackupMasuk  = 0;
+$sumIzinMendadak = 0;
+foreach ($rekapRows as $rowSum) {
+    $sumShiftAktual  += (int) $rowSum['total_shift_aktual'];
+    $sumTukarShift   += (int) $rowSum['shift_tukar'];
+    $sumBackupMasuk  += (int) $rowSum['shift_backup_masuk'];
+    $sumIzinMendadak += (int) $rowSum['izin_mendadak'];
+}
+
 $pageTitle  = 'Rekapitulasi Shift Aktual & Log Audit Perubahan';
 $activeMenu = 'rekap';
 require_once __DIR__ . '/../includes/header.php';
@@ -163,6 +175,34 @@ require_once __DIR__ . '/../includes/header.php';
             </button>
         </div>
     </form>
+</div>
+
+<!-- Kartu Ringkasan Eksekutif Periode -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="stat-card h-100">
+            <div class="text-muted small mb-1">Total Shift Aktual Dijalani</div>
+            <div class="fs-3 fw-bold"><?= $sumShiftAktual ?> <span class="fs-6 fw-normal text-muted">shift</span></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card h-100">
+            <div class="text-muted small mb-1">Slot Tukar Shift Tercatat</div>
+            <div class="fs-3 fw-bold text-primary"><?= $sumTukarShift ?> <span class="fs-6 fw-normal text-muted">slot</span></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card h-100">
+            <div class="text-muted small mb-1">Total Backup Terisi</div>
+            <div class="fs-3 fw-bold text-success">+<?= $sumBackupMasuk ?> <span class="fs-6 fw-normal text-muted">shift</span></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card h-100 border-danger-subtle">
+            <div class="text-danger small mb-1 fw-semibold">Frekuensi Izin Mendadak (&lt; 3 Jam)</div>
+            <div class="fs-3 fw-bold text-danger"><?= $sumIzinMendadak ?> <span class="fs-6 fw-normal">kali</span></div>
+        </div>
+    </div>
 </div>
 
 <!-- Tabel Rekapitulasi Shift Sah per Kru -->
